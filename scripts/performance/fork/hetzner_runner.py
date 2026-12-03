@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
-REPO = "margelo/react-nitro"
+REPO = "margelo/nitro-ui"
 REPOSITORY_ID = "1373493776"
 WORKFLOW = "fork-worker.yml"
 OWNER = {"managed-by": "nitro-fork-check", "github-repo-id": REPOSITORY_ID}
@@ -402,7 +402,7 @@ def main():
     commands.add_parser("reap")
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPO or os.environ.get("GITHUB_REPOSITORY_ID") != REPOSITORY_ID:
-        parser.error("Run from the trusted react-nitro repository")
+        parser.error("Run from the trusted nitro-ui repository")
     required = ["HETZNER_FORK_TOKEN"]
     if args.command == "build":
         required.extend(["FORK_RUNNER_ADMIN_TOKEN", "ACTIONS_TOKEN"])

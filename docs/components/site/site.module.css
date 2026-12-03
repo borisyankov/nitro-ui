@@ -272,7 +272,11 @@
 .hero .col {
   height: 600px;
   padding-block: 0;
-  overflow: hidden;
+  /*
+    The art runs past the bottom. Clip rather than hidden, which the browser can
+    still scroll (focus, find in page, a selection drag), shifting the slant grid up.
+  */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   align-items: center;

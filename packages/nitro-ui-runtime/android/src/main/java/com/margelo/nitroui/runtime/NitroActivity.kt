@@ -4,7 +4,11 @@ import android.content.ComponentCallbacks2
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.window.SplashScreenView
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.doOnLayout
@@ -19,6 +23,7 @@ import com.margelo.nitro.renderer.HybridApplication
 open class NitroActivity : AppCompatActivity() {
   internal lateinit var session: NitroSession
   protected open val bundleAsset = "main.js"
+  private var splashLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
   private val reloadOnStart = LifecycleEventObserver { _, event ->
     if (event == Lifecycle.Event.ON_START) reload()
   }
@@ -30,7 +35,10 @@ open class NitroActivity : AppCompatActivity() {
     super.onCreate(null)
     enableEdgeToEdge()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
+      splashScreen.setOnExitAnimationListener { splashView ->
+        stopWatchingSplashTransfer()
+        splashView.remove()
+      }
     }
     for (initializer in activityInitializers) initializer.onCreate(this)
     // Library loads are serialized, so this starts after the initializers have loaded theirs.
@@ -39,8 +47,11 @@ open class NitroActivity : AppCompatActivity() {
     // With no bundle on the way, a Debug build shows the dev launcher or an error, and the splash screen would cover it.
     splashScreen.setKeepOnScreenCondition {
       val window = session.window
-      if (window == null) BuildConfig.DEBUG == false || DevServerStart.isLoading
-      else window.shouldKeepSplashScreen()
+      val keep =
+        if (window == null) BuildConfig.DEBUG == false || DevServerStart.isLoading
+        else window.shouldKeepSplashScreen()
+      if (keep == false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) watchSplashTransfer()
+      keep
     }
     val container = FragmentContainerView(this)
     container.id = View.generateViewId()
@@ -54,6 +65,36 @@ open class NitroActivity : AppCompatActivity() {
         session.runtime?.setActive(true)
       }
     }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.S)
+  private fun watchSplashTransfer() {
+    val decor = window.decorView as ViewGroup
+    val listener = ViewTreeObserver.OnGlobalLayoutListener {
+      // Android adds its copy to the decor and draws it before dispatching the exit callback.
+      for (index in 0 until decor.childCount) {
+        val child = decor.getChildAt(index)
+        if (child is SplashScreenView) {
+          child.alpha = 0f
+          stopWatchingSplashTransfer()
+          break
+        }
+      }
+    }
+    splashLayoutListener = listener
+    decor.viewTreeObserver.addOnGlobalLayoutListener(listener)
+    listener.onGlobalLayout()
+  }
+
+  private fun stopWatchingSplashTransfer() {
+    val listener = splashLayoutListener ?: return
+    window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+    splashLayoutListener = null
+  }
+
+  override fun onStop() {
+    stopWatchingSplashTransfer()
+    super.onStop()
   }
 
   private fun start() {

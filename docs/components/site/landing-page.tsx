@@ -64,8 +64,8 @@ function MainThread() {
         <div className={styles.featureHead}>
           <h2>React runs where the views live</h2>
           <p>
-            Your components run on the same thread as the native views. When someone scrolls, types or drags, React
-            updates the screen before the next frame is drawn.
+            Your React components run on the main thread, alongside the native views. Scrolling, typing and dragging
+            update the screen synchronously, in the same frame, just like in a native app.
           </p>
         </div>
         <div className={`${styles.ruled} ${styles.three} ${styles.closed}`}>

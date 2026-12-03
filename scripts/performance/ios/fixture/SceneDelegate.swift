@@ -20,21 +20,26 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let documents = URL.documentsDirectory
     let destination = documents.appendingPathComponent("nitro-perf-\(sample).json")
     let result: [String: Any]
+    let status: Int32
     do {
       guard let raw = environment["NITRO_PERF_LAYOUT_PASSES"], let iterations = UInt(raw),
             iterations == 128 || iterations == 136 else {
         throw BenchmarkError.invalidLayoutPasses
       }
       result = try measure(sample: sample, iterations: iterations, container: container)
+      status = EXIT_SUCCESS
     } catch {
       result = ["sample": sample, "error": String(describing: error)]
+      status = EXIT_FAILURE
     }
     do {
       let data = try JSONSerialization.data(withJSONObject: result)
       try data.write(to: destination, options: .atomic)
     } catch {
       NSLog("Cannot write benchmark result at %@: %@", destination.path, error.localizedDescription)
+      exit(EXIT_FAILURE)
     }
+    exit(status)
   }
 
   private func measure(sample: String, iterations: UInt, container: UIView) throws -> [String: Any] {
@@ -53,7 +58,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let elapsedNs = result.elapsedMs * 1_000_000
     let threadCpuNs = result.threadCpuMs * 1_000_000
     return [
-      "sample": sample, "workload": name, "thread": "main", "threadId": result.threadId,
+      "sample": sample, "processId": ProcessInfo.processInfo.processIdentifier,
+      "workload": name, "thread": "main", "threadId": result.threadId,
       "metrics": ["elapsedNs": Int64(elapsedNs.rounded()), "threadCpuNs": Int64(threadCpuNs.rounded())],
       "countersAvailable": result.countersAvailable, "counterErrno": result.counterErrno,
       "iterations": iterations, "leafCount": workload.leafCount,

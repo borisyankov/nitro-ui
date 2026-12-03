@@ -88,9 +88,11 @@ class NitroUIAppPlugin : Plugin<Project> {
       val imagesDirectory = project.layout.buildDirectory.dir("generated/nitroUI/images/${variant.name}")
       val resourcesDirectory = project.layout.buildDirectory.dir("generated/nitroUI/res/${variant.name}")
       val frameworkSource = project.layout.buildDirectory.file("generated/nitroUI/framework/${variant.name}/NitroUIFramework.c")
+      val dependencyFile = project.layout.buildDirectory.file("generated/nitroUI/dependencies/${variant.name}.txt")
       val bundle = project.tasks.register("bundle${capitalized}JavaScript", NitroUIBundle::class.java) { task ->
         task.outputDirectory.set(assetsDirectory)
         task.imageDirectory.set(imagesDirectory)
+        task.dependencyFile.set(dependencyFile)
         if (production) {
           task.frameworkSource.set(frameworkSource)
           task.inputs.files(File(config.hermescPath), File(config.shermesPath))
@@ -119,6 +121,14 @@ class NitroUIAppPlugin : Plugin<Project> {
           }
           task.inputs.files(sources)
         }
+        // The files the last bundle was built from, including sources outside
+        // the app's directory that the trees above miss, such as a monorepo's
+        // shared packages. A new import edits a file already listed here.
+        val bundledSources = project.provider {
+          val file = dependencyFile.get().asFile
+          if (file.isFile) file.readLines().filter { it.isNotEmpty() }.map { File(it) } else emptyList()
+        }
+        task.inputs.files(bundledSources)
         task.doFirst {
           val assets = task.outputDirectory.get().asFile
           val images = task.imageDirectory.get().asFile
@@ -126,6 +136,7 @@ class NitroUIAppPlugin : Plugin<Project> {
           val arguments = mutableListOf(
             cliFile.absolutePath, "bundle", "--root", applicationRoot.absolutePath,
             "--output", destination.absolutePath, "--android-assets-dir", images.absolutePath, "--platform", "android",
+            "--dependency-file", task.dependencyFile.get().asFile.absolutePath,
           )
           if (production) {
             val framework = task.frameworkSource.get().asFile

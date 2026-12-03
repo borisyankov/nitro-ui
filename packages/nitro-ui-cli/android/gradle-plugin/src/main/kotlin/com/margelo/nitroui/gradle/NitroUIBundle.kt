@@ -11,4 +11,5 @@ abstract class NitroUIBundle : Exec() {
   @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
   @get:OutputDirectory abstract val imageDirectory: DirectoryProperty
   @get:Optional @get:OutputFile abstract val frameworkSource: RegularFileProperty
+  @get:OutputFile abstract val dependencyFile: RegularFileProperty
 }

@@ -22,6 +22,8 @@ export interface BundleOptions {
   reactCompiler?: boolean
   /** The app's own bundler plugins, which run before NitroUI's. */
   appPlugins?: AppPlugins
+  /** Writes the bundle's source files to this file, one absolute path per line. */
+  dependencyFile?: string
 }
 
 // The dev server sends this before the app bundle.

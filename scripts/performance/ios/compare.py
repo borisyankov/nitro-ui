@@ -51,7 +51,7 @@ def identify_app(app, revision, name):
 
 
 def simulator_metadata(device):
-    inventory = simctl("list", "devices", "--json")
+    inventory = simctl("list", "devices", "--json", timeout=180)
     devices = json.loads(inventory)["devices"]
     for runtime, entries in devices.items():
         for entry in entries:
@@ -126,7 +126,7 @@ def app_sample(device, arm, container, sample_id):
     env = os.environ.copy()
     env["SIMCTL_CHILD_NITRO_PERF_SAMPLE"] = sample_id
     env["SIMCTL_CHILD_NITRO_PERF_LAYOUT_PASSES"] = str(arm["iterations"])
-    launch = simctl("launch", device, arm["bundleID"], env=env)
+    launch = simctl("launch", device, arm["bundleID"], env=env, timeout=180)
     bundle = re.escape(arm["bundleID"])
     match = re.fullmatch(rf"{bundle}: ([1-9][0-9]*)", launch)
     if not match:

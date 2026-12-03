@@ -31,7 +31,7 @@ permissions:
 jobs:
   compare:
     if: github.event_name == 'workflow_dispatch' || vars.ENABLE_IOS_PERFORMANCE == 'true'
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.baseline || github.sha }}
@@ -74,10 +74,10 @@ jobs:
           control/scripts/performance/ios/build.sh baseline baseline "$RUNNER_TEMP/Baseline.app"
           control/scripts/performance/ios/build.sh candidate candidate "$RUNNER_TEMP/Candidate.app"
 
-      - name: Boot iPhone 17 with iOS 27.0
+      - name: Boot iPhone 17 with iOS 26.5
         id: simulator
         run: |
-          device=$(xcrun simctl create "Nitro UI benchmark" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+          device=$(xcrun simctl create "Nitro UI benchmark" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-26-5)
           echo "device=$device" >> "$GITHUB_OUTPUT"
           xcrun simctl bootstatus "$device" -b
 

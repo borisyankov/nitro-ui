@@ -384,6 +384,18 @@
   border-color: color-mix(in srgb, var(--on-dark-fg) 30%, transparent);
 }
 
+/* Light type on a dark fill reads heavier than dark on light, so those buttons drop to 500. */
+.primary,
+.onDark .outline,
+:global(.dark) .outline {
+  font-weight: 500;
+}
+/* The command keeps its own 500: Plex Mono has no 600, so the browser would fake a bold. */
+:global(.dark) .primary:not(.command),
+.onDark .primary:not(.command) {
+  font-weight: 600;
+}
+
 /*
   A black-and-white video tinted like the line art. Light: the video screens
   over orange, so black stays orange and white goes white, then the page colour

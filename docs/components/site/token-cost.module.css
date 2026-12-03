@@ -1,0 +1,63 @@
+/* The agent section's token chart. Tokens come from .site in site.module.css. */
+
+.chart {
+  margin: 0;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* The same bracket as the main-thread timeline's, so the two sections read as a pair. */
+.bracketLine {
+  position: relative;
+  height: 14px;
+  border: 1px solid var(--accent);
+  border-bottom: 0;
+  display: flex;
+  justify-content: center;
+}
+.bracketLine span {
+  position: relative;
+  top: -10px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--accent-text);
+}
+
+.rows {
+  display: grid;
+  gap: 12px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.row > span {
+  color: var(--muted);
+}
+
+/* The saved share shows as the timeline's idle hatching behind the bar. */
+.track {
+  height: 40px;
+  background: repeating-linear-gradient(-60deg, transparent 0 6px, color-mix(in srgb, var(--rule) 70%, transparent) 6px 7px);
+}
+.bar {
+  width: var(--share);
+  height: 100%;
+  background: var(--btn);
+}
+.accent {
+  background: var(--accent);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

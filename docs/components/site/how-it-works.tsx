@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react'
 import styles from './how-it-works.module.css'
 import site from './site.module.css'
 
-// The landing page's How it works section: one frame on the main thread, with
-// the JavaScript and native parts told apart.
+// One frame on the main thread, with the JavaScript and native parts told apart.
+// The landing page shows the timeline; the playground also tries it as its own section.
 
 export const mainThread = {
   title: 'Rendering on the main thread',
@@ -61,44 +61,50 @@ function Zone({ from, width, label, native = false }: { from: number; width: num
 /**
  * The main thread as one frame's timeline. `brackets` marks the JavaScript and
  * native stretches under the blocks; `legend` keys the block colours instead.
- * Without `heading`, the timeline opens the section on its own.
  */
+export function Timeline({ marker }: { marker: 'brackets' | 'legend' }) {
+  return (
+    <div className={styles.frame} aria-hidden>
+      <div className={styles.bracketLine}>
+        <span className={styles.mono}>One frame on the main thread</span>
+      </div>
+      <div className={styles.track}>
+        <Block from={0} width={12} label="Tap" native />
+        <Block from={12} width={30} label="React renders" />
+        <Block from={42} width={16} label="Commit" />
+        <Block from={58} width={22} label="UIKit updates" native />
+        <span className={`${styles.mono} ${styles.idle}`}>Idle</span>
+        <div className={styles.sweep} />
+      </div>
+      {marker === 'brackets' ? (
+        <div className={styles.zones}>
+          <Zone from={0} width={12} label="Native" native />
+          <Zone from={12} width={46} label="JavaScript" />
+          <Zone from={58} width={22} label="Native" native />
+        </div>
+      ) : (
+        <div className={styles.legend}>
+          <span className={`${styles.mono} ${styles.legendItem}`}>
+            <span className={styles.swatch} />
+            JavaScript
+          </span>
+          <span className={`${styles.mono} ${styles.legendItem}`}>
+            <span className={`${styles.swatch} ${styles.swatchNative}`} />
+            Native
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The timeline and both points as a section. Without `heading`, the timeline opens the section on its own. */
 export function OneFrame({ marker, id, heading = true }: { marker: 'brackets' | 'legend'; id?: string; heading?: boolean }) {
   return (
     <section className={site.band} id={id} aria-label={heading ? undefined : 'How it works'}>
       <div className={`${site.col} ${styles.column} ${heading ? styles.tightTop : styles.shortTop}`}>
         {heading && <Heading centered />}
-        <div className={styles.frame} aria-hidden>
-          <div className={styles.bracketLine}>
-            <span className={styles.mono}>One frame on the main thread</span>
-          </div>
-          <div className={styles.track}>
-            <Block from={0} width={12} label="Tap" native />
-            <Block from={12} width={30} label="React renders" />
-            <Block from={42} width={16} label="Commit" />
-            <Block from={58} width={22} label="UIKit updates" native />
-            <span className={`${styles.mono} ${styles.idle}`}>Idle</span>
-            <div className={styles.sweep} />
-          </div>
-          {marker === 'brackets' ? (
-            <div className={styles.zones}>
-              <Zone from={0} width={12} label="Native" native />
-              <Zone from={12} width={46} label="JavaScript" />
-              <Zone from={58} width={22} label="Native" native />
-            </div>
-          ) : (
-            <div className={styles.legend}>
-              <span className={`${styles.mono} ${styles.legendItem}`}>
-                <span className={styles.swatch} />
-                JavaScript
-              </span>
-              <span className={`${styles.mono} ${styles.legendItem}`}>
-                <span className={`${styles.swatch} ${styles.swatchNative}`} />
-                Native
-              </span>
-            </div>
-          )}
-        </div>
+        <Timeline marker={marker} />
         <Points />
       </div>
     </section>

@@ -488,6 +488,10 @@
   padding-top: 48px;
   padding-bottom: 0;
 }
+/* For a section that goes on after its cells: room at the bottom to match the top. */
+.col.sectionTop.trailing {
+  padding-bottom: 48px;
+}
 .featureHead {
   display: grid;
   gap: 12px;
@@ -555,6 +559,10 @@
   padding: 40px 24px;
   min-width: 0;
 }
+/* Closes the cells off when more of the section follows them. */
+.ruled.closed {
+  border-bottom: 1px solid var(--rule);
+}
 @media (min-width: 640px) {
   .two,
   .three {
@@ -595,6 +603,16 @@
   margin-bottom: 6px;
   color: var(--accent);
 }
+/* An icon beside the API name, standing in for the icon on its own line. */
+.cellHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cellHead svg {
+  margin-bottom: 0;
+}
 
 /* ---------- Closing ---------- */
 .closing .col {
@@ -627,6 +645,18 @@
   line-height: 1.05;
   font-weight: 650;
   letter-spacing: -0.05em;
+}
+.migrate {
+  /* Closer to the heading it answers than the column's gap. */
+  margin-top: -12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.migrate a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 /* ---------- Footer ---------- */

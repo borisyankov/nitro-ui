@@ -4,7 +4,7 @@ The workflow builds the example app from the PR base and head. Each APK embeds t
 
 ## Running the comparison
 
-Enable `ENABLE_ANDROID_PERFORMANCE=true` for same-repository PRs. A manual workflow dispatch accepts two Git refs, a maximum pair count and a precision target. Gradle uses `PERF_MAVEN_USER` (GitHub username) and `PERF_MAVEN_TOKEN` (token with package read access) at build time to download `com.callstack:performance-analytics-android:0.2.1` from GitHub Packages. ADC uses its own device credential and the CI runner uses its S3 credentials to upload results. [GitHub Packages authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)
+Enable `ENABLE_ANDROID_PERFORMANCE=true` for same-repository PRs. A manual workflow dispatch accepts two Git refs, a maximum pair count and a precision target. The npm SDK depends on `com.callstack:performance-analytics-android:0.2.1`. Gradle downloads it from GitHub Packages using the build job’s automatic `GITHUB_TOKEN` with `packages: read`. ADC uses its own device credential and the CI runner uses its S3 credentials to upload results. [GitHub Packages authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)
 
 On an enabled PR the runner measures 64 pairs for the renderer suite. For a manual run select `renderer_suite`. It exercises the standard MMKV workload, a renderer mount, retained updates, native IME text editing and a touch-driven scroll. The interaction driver reads PerfKit's Android frame-deadline counts for the tagged gesture. Its ratio of janky frames to total frames measures missed deadlines. The host records dropped reports and checks counter coverage. A green comparison requires every simultaneous upper bound to rule out a regression above the applicable limit. An unresolved interval is reported as **needs review**. [Benchmark definitions and contribution guide](../../README.md#contributing-performance-coverage)
 
@@ -12,7 +12,7 @@ The manual `thread_counters` option runs the standard fixture for exactly 64 pai
 
 The optional `workload` dispatch input selects a repository-relative fixture from the workflow revision for both builds. Locally, pass the same `--workload path/to/workloads.tsx` to both invocations of `prepare.py`. The driver checks the fixture digest on every launch. The default fixture shows the Harness registration and the two timing fields used by the stopping rule. Custom fixtures that send loopback requests must consume the response body after each acknowledgement so Cronet can reuse the connection.
 
-For a local run, use expendable baseline and candidate checkouts next to the prototype checkout. Preparation stages the SDK, app entry and benchmark-only Android receiver in each checkout. Set the Maven variables in the build environment and use the same Android toolchain as example CI.
+For a local run, use expendable baseline and candidate checkouts next to the prototype checkout. Preparation stages the SDK, app entry and benchmark-only Android receiver in each checkout. Set `PERF_MAVEN_USER` to your GitHub username and `PERF_MAVEN_TOKEN` to a classic personal access token with `read:packages` for the local Gradle build. Use the same Android toolchain as example CI.
 
 ```sh
 for arm in baseline candidate; do
@@ -51,9 +51,9 @@ Only the persistent supervisors have access to the cloud and runner-management c
 
 #### Credentials for the supervisors
 
-Use a GitHub Environment named `nitro-fork-infrastructure` restricted to the default branch. Store a dedicated read/write API token for the intended Hetzner project as `HETZNER_FORK_TOKEN`. Store a GitHub fine-grained access token scoped to this repository with the **Administration: write** permission as `FORK_RUNNER_ADMIN_TOKEN`. GitHub requires this permission to issue single-job runner registrations. The existing ADC, Maven and private CI storage credentials stay in their respective upstream workflow steps. [GitHub runner registration](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
+Use a GitHub Environment named `nitro-fork-infrastructure` restricted to the default branch. Store a dedicated read/write API token for the intended Hetzner project as `HETZNER_FORK_TOKEN`. Store a GitHub fine-grained access token scoped to this repository with the **Administration: write** permission as `FORK_RUNNER_ADMIN_TOKEN`. GitHub requires this permission to issue single-job runner registrations. The upstream authorization job downloads the six Maven files with its automatic `GITHUB_TOKEN` and `packages: read`. Only the files reach the fork build container. ADC and private CI storage credentials stay in their respective upstream steps. [GitHub runner registration](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
 
-This private repository disables ordinary workflows from fork PRs in Actions settings. Keep that setting while other workflows run on persistent self-hosted machines. Before making the repository public, restrict the runner groups to trusted workflow refs or move fork builds to isolated hosted runners. A condition inside a fork-editable workflow cannot enforce that runner policy. [GitHub Actions security guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+On this public repository, restrict access to persistent self-hosted runners to trusted workflow refs. Run fork code on disposable workers. A condition inside a fork-editable workflow cannot enforce that runner policy. [GitHub Actions security guidance](https://docs.github.com/en/actions/reference/security/secure-use)
 
 ## AWS Device Farm physical calibration
 

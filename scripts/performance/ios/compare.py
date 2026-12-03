@@ -105,14 +105,41 @@ def planned_looks(count):
     return [look for look in (16, 32, 64) if look < count] + [count]
 
 
+def process_alive(pid):
+    # CoreSimulator apps share the macOS host's PID namespace.
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def wait_for_exit(pid):
+    deadline = time.monotonic() + 60
+    while process_alive(pid):
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"Simulator app PID {pid} did not exit after writing its result")
+        time.sleep(0.05)
+
+
 def app_sample(device, arm, container, sample_id):
     env = os.environ.copy()
     env["SIMCTL_CHILD_NITRO_PERF_SAMPLE"] = sample_id
     env["SIMCTL_CHILD_NITRO_PERF_LAYOUT_PASSES"] = str(arm["iterations"])
-    simctl("launch", "--terminate-running-process", device, arm["bundleID"], env=env)
+    launch = simctl("launch", device, arm["bundleID"], env=env)
+    bundle = re.escape(arm["bundleID"])
+    match = re.fullmatch(rf"{bundle}: ([1-9][0-9]*)", launch)
+    if not match:
+        raise ValueError(f"Expected launched app PID from simctl, got {launch!r}")
+    pid = int(match[1])
     output = container / "Documents" / f"nitro-perf-{sample_id}.json"
     deadline = time.monotonic() + 60
-    while not output.exists():
+    while True:
+        alive = process_alive(pid)
+        if output.exists():
+            break
+        if not alive:
+            raise ValueError(f"Simulator app PID {pid} exited before writing sample {sample_id}")
         if time.monotonic() > deadline:
             raise TimeoutError(f"{arm['bundleID']} did not finish sample {sample_id} within 60 seconds")
         time.sleep(0.1)
@@ -120,8 +147,7 @@ def app_sample(device, arm, container, sample_id):
         raise ValueError(f"Unexpected result file for sample {sample_id}")
     with output.open() as stream:
         report = json.load(stream)
-    simctl("terminate", device, arm["bundleID"])
-    return report
+    return report, pid
 
 
 def precision(looks):
@@ -160,13 +186,13 @@ def markdown(session, looks, achieved):
     return "\n".join(rows) + "\n"
 
 
-def validate(report, sample_id, iterations):
+def validate(report, sample_id, iterations, pid):
     if not isinstance(report, dict):
         raise ValueError(f"Expected a JSON object in sample {sample_id}")
     if report.get("error"):
         raise ValueError(f"Fixture failed sample {sample_id}: {report['error']}")
     required = {
-        "sample": sample_id, "workload": "layout-update", "verified": True, "thread": "main",
+        "sample": sample_id, "processId": pid, "workload": "layout-update", "verified": True, "thread": "main",
         "leafCount": 256, "iterations": iterations, "appliedLeafFrames": 256 * iterations,
         "countersAvailable": False, "counterErrno": errno.ENOTSUP,
     }
@@ -245,12 +271,13 @@ def compare(args):
                     for position, name in enumerate(order, 1):
                         sample_id = str(uuid.uuid4())
                         arm = session["arms"][name]
-                        report = app_sample(args.device, arm, containers[name], sample_id)
-                        validate(report, sample_id, arm["iterations"])
+                        report, pid = app_sample(args.device, arm, containers[name], sample_id)
+                        validate(report, sample_id, arm["iterations"], pid)
                         row = {"phase": phase, "pair": pair, "position": position, "variant": name,
                                "completedSeconds": time.monotonic() - start, "report": report}
                         raw.write(json.dumps(row, allow_nan=False) + "\n")
                         raw.flush()
+                        wait_for_exit(pid)
                         metrics[name] = report["metrics"]
                     if phase == "measurement":
                         measurements.append(metrics)

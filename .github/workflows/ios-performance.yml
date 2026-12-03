@@ -85,6 +85,9 @@ jobs:
         env:
           DEVICE: ${{ steps.simulator.outputs.device }}
         run: |
+          mkdir -p "$RUNNER_TEMP/performance"
+          { sysctl hw.memsize vm.swapusage; vm_stat; df -h "$RUNNER_TEMP"; } > "$RUNNER_TEMP/performance/host-before.txt"
+          trap '{ sysctl hw.memsize vm.swapusage; vm_stat; df -h "$RUNNER_TEMP"; } > "$RUNNER_TEMP/performance/host-after.txt"' EXIT
           compare() {
             python3 control/scripts/performance/ios/compare.py \
               --device "$DEVICE" --baseline "$RUNNER_TEMP/Baseline.app" --candidate "$RUNNER_TEMP/Candidate.app" \

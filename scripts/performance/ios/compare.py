@@ -105,10 +105,10 @@ def planned_looks(count):
     return [look for look in (16, 32, 64) if look < count] + [count]
 
 
-def app_sample(device, arm, container, sample_id, multiplier):
+def app_sample(device, arm, container, sample_id):
     env = os.environ.copy()
     env["SIMCTL_CHILD_NITRO_PERF_SAMPLE"] = sample_id
-    env["SIMCTL_CHILD_NITRO_PERF_WORK_MULTIPLIER"] = str(multiplier)
+    env["SIMCTL_CHILD_NITRO_PERF_LAYOUT_PASSES"] = str(arm["iterations"])
     simctl("launch", "--terminate-running-process", device, arm["bundleID"], env=env)
     output = container / "Documents" / f"nitro-perf-{sample_id}.json"
     deadline = time.monotonic() + 60
@@ -160,14 +160,14 @@ def markdown(session, looks, achieved):
     return "\n".join(rows) + "\n"
 
 
-def validate(report, sample_id, multiplier):
+def validate(report, sample_id, iterations):
     if not isinstance(report, dict):
         raise ValueError(f"Expected a JSON object in sample {sample_id}")
     if report.get("error"):
         raise ValueError(f"Fixture failed sample {sample_id}: {report['error']}")
     required = {
         "sample": sample_id, "workload": "layout-update", "verified": True, "thread": "main",
-        "leafCount": 256, "workMultiplier": multiplier, "iterations": 128 * multiplier,
+        "leafCount": 256, "iterations": iterations, "appliedLeafFrames": 256 * iterations,
         "countersAvailable": False, "counterErrno": errno.ENOTSUP,
     }
     for key, expected in required.items():
@@ -191,11 +191,14 @@ def session_plan(args):
         "candidate": identify_app(args.candidate, args.candidate_revision, "candidate"),
     }
     comparing_revisions = args.baseline_revision != args.candidate_revision
+    arms["baseline"]["iterations"] = 128
+    arms["candidate"]["iterations"] = 128
     mode = "Revision comparison" if comparing_revisions else "A/A calibration"
     if args.positive_control:
         if comparing_revisions:
             raise ValueError("The positive control requires identical source revisions")
-        mode = "Positive control (2× candidate layout passes)"
+        arms["candidate"]["iterations"] = 136
+        mode = "Positive control (136 vs 128 layout passes, +6.25% candidate work)"
     github = {}
     for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_JOB", "GITHUB_REPOSITORY", "GITHUB_SHA",
                 "RUNNER_ENVIRONMENT", "RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion"):
@@ -204,7 +207,7 @@ def session_plan(args):
     return {
         "mode": mode, "workload": "layout-update", "thread": "main", "metrics": list(METRICS),
         "pairs": args.pairs, "looks": planned_looks(args.pairs), "warmupPairs": 2, "first": secrets.choice(ARMS),
-        "candidateWorkMultiplier": 2 if args.positive_control else 1, "arms": arms,
+        "arms": arms,
         "simulator": simulator_metadata(args.device), "github": github, "host": {
             "arch": platform.machine(), "macOS": run("sw_vers", "-productVersion"),
             "hostBuild": run("sw_vers", "-buildVersion"), "xcode": run("xcodebuild", "-version"),
@@ -241,10 +244,9 @@ def compare(args):
                     metrics = {}
                     for position, name in enumerate(order, 1):
                         sample_id = str(uuid.uuid4())
-                        multiplier = session["candidateWorkMultiplier"] if name == "candidate" else 1
                         arm = session["arms"][name]
-                        report = app_sample(args.device, arm, containers[name], sample_id, multiplier)
-                        validate(report, sample_id, multiplier)
+                        report = app_sample(args.device, arm, containers[name], sample_id)
+                        validate(report, sample_id, arm["iterations"])
                         row = {"phase": phase, "pair": pair, "position": position, "variant": name,
                                "completedSeconds": time.monotonic() - start, "report": report}
                         raw.write(json.dumps(row, allow_nan=False) + "\n")
@@ -282,7 +284,7 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True, help="Built simulator .app bundle")
         parser.add_argument("--" + name + "-revision", required=True, help="Full source commit embedded in the bundle")
     parser.add_argument("--pairs", type=int, default=32)
-    parser.add_argument("--positive-control", action="store_true", help="Run twice as many layout passes in the identical candidate")
+    parser.add_argument("--positive-control", action="store_true", help="Run 136 candidate layout passes against 128 on the identical baseline")
     parser.add_argument("--output", type=Path, required=True, help="New directory for raw samples, session metadata and comparison")
     args = parser.parse_args()
     try:

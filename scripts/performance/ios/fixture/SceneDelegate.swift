@@ -21,11 +21,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let destination = documents.appendingPathComponent("nitro-perf-\(sample).json")
     let result: [String: Any]
     do {
-      let raw = environment["NITRO_PERF_WORK_MULTIPLIER"] ?? "1"
-      guard let multiplier = Int(raw), (1...2).contains(multiplier) else {
-        throw BenchmarkError.invalidMultiplier
+      guard let raw = environment["NITRO_PERF_LAYOUT_PASSES"], let iterations = UInt(raw),
+            iterations == 128 || iterations == 136 else {
+        throw BenchmarkError.invalidLayoutPasses
       }
-      result = try measure(sample: sample, multiplier: multiplier, container: container)
+      result = try measure(sample: sample, iterations: iterations, container: container)
     } catch {
       result = ["sample": sample, "error": String(describing: error)]
     }
@@ -37,17 +37,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
   }
 
-  private func measure(sample: String, multiplier: Int, container: UIView) throws -> [String: Any] {
+  private func measure(sample: String, iterations: UInt, container: UIView) throws -> [String: Any] {
     let name = "layout-update"
     let workload = LayoutWorkload(container: container)
     workload.runIterations(4)
     let before = workload.appliedLeafFrames
-    let iterations = 128 * multiplier
     let window = try ThreadBenchmark(name: name)
-    workload.runIterations(UInt(iterations))
+    workload.runIterations(iterations)
     let result = try window.end()
     let applied = workload.appliedLeafFrames - before
-    let expected = workload.leafCount * UInt(iterations)
+    let expected = workload.leafCount * iterations
     guard workload.hasExpectedFrames, applied == expected else {
       throw BenchmarkError.incorrectLayout(applied: applied, expected: expected)
     }
@@ -57,13 +56,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
       "sample": sample, "workload": name, "thread": "main", "threadId": result.threadId,
       "metrics": ["elapsedNs": Int64(elapsedNs.rounded()), "threadCpuNs": Int64(threadCpuNs.rounded())],
       "countersAvailable": result.countersAvailable, "counterErrno": result.counterErrno,
-      "workMultiplier": multiplier, "iterations": iterations, "leafCount": workload.leafCount,
+      "iterations": iterations, "leafCount": workload.leafCount,
       "appliedLeafFrames": applied, "verified": true,
     ]
   }
 
   private enum BenchmarkError: Error {
-    case invalidMultiplier
+    case invalidLayoutPasses
     case incorrectLayout(applied: UInt, expected: UInt)
   }
 }

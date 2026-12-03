@@ -15,7 +15,7 @@ on:
         options: ['16', '32', '64']
         default: '32'
       positive_control:
-        description: Also double the candidate workload in a separate 16-pair experiment (identical revisions only)
+        description: Also measure 6.25% more candidate layout passes with the same pair count (identical revisions only)
         type: boolean
         default: false
   pull_request:
@@ -93,7 +93,7 @@ jobs:
           compare --pairs "$PAIRS" --output "$RUNNER_TEMP/performance/comparison"
           cat "$RUNNER_TEMP/performance/comparison/summary.md" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$CONTROL" == true ]]; then
-            compare --positive-control --pairs 16 --output "$RUNNER_TEMP/performance/positive-control"
+            compare --positive-control --pairs "$PAIRS" --output "$RUNNER_TEMP/performance/positive-control"
             cat "$RUNNER_TEMP/performance/positive-control/summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 

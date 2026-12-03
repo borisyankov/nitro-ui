@@ -1,0 +1,113 @@
+name: iOS Simulator performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Baseline commit SHA (defaults to the workflow revision)
+        type: string
+      candidate:
+        description: Candidate commit SHA (defaults to the workflow revision)
+        type: string
+      pairs:
+        description: Measured launch pairs
+        type: choice
+        options: ['16', '32', '64']
+        default: '32'
+      positive_control:
+        description: Also double the candidate workload in a separate 16-pair experiment (identical revisions only)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'packages/nitro-ui-layout-yoga/**'
+      - 'packages/nitro-ui-layout/**'
+      - 'scripts/performance/ios/**'
+      - '.github/workflows/ios-performance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_IOS_PERFORMANCE == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.baseline || github.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.candidate || github.sha }}
+      PAIRS: ${{ inputs.pairs || '32' }}
+      CONTROL: ${{ inputs.positive_control || false }}
+    steps:
+      - name: Validate experiment inputs
+        shell: bash
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PAIRS" =~ ^(16|32|64)$ ]]
+          if [[ "$CONTROL" == true && "$BASE_SHA" != "$HEAD_SHA" ]]; then
+            echo "The positive control requires two builds of the same commit." >&2
+            exit 1
+          fi
+
+      - name: Check out benchmark fixture and driver
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: control
+          persist-credentials: false
+      - name: Check out baseline
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - name: Check out candidate
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ env.HEAD_SHA }}
+          path: candidate
+          persist-credentials: false
+
+      - name: Build both Release simulator apps
+        run: |
+          control/scripts/performance/ios/build.sh baseline baseline "$RUNNER_TEMP/Baseline.app"
+          control/scripts/performance/ios/build.sh candidate candidate "$RUNNER_TEMP/Candidate.app"
+
+      - name: Boot iPhone 17 with iOS 27.0
+        id: simulator
+        run: |
+          device=$(xcrun simctl create "Nitro UI benchmark" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+          echo "device=$device" >> "$GITHUB_OUTPUT"
+          xcrun simctl bootstatus "$device" -b
+
+      - name: Compare paired launches
+        env:
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: |
+          compare() {
+            python3 control/scripts/performance/ios/compare.py \
+              --device "$DEVICE" --baseline "$RUNNER_TEMP/Baseline.app" --candidate "$RUNNER_TEMP/Candidate.app" \
+              --baseline-revision "$BASE_SHA" --candidate-revision "$HEAD_SHA" "$@"
+          }
+          compare --pairs "$PAIRS" --output "$RUNNER_TEMP/performance/comparison"
+          cat "$RUNNER_TEMP/performance/comparison/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$CONTROL" == true ]]; then
+            compare --positive-control --pairs 16 --output "$RUNNER_TEMP/performance/positive-control"
+            cat "$RUNNER_TEMP/performance/positive-control/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/performance
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Delete simulator
+        if: always() && steps.simulator.outputs.device != ''
+        env:
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: xcrun simctl delete "$DEVICE"

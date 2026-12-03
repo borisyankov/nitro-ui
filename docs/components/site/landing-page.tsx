@@ -8,7 +8,6 @@ import { Dither, type DitherArt } from './dither'
 import { createCommand, Hero } from './hero'
 import { cheetahLinesCopyTop, cheetahLinesLow, cheetahLinesPlacement, cheetahLinesSlowVideo } from './hero-art'
 import { Timeline } from './how-it-works'
-import { TokenCost } from './token-cost'
 import { ArrowIcon, ReasonIcon } from './icons'
 import styles from './site.module.css'
 
@@ -110,12 +109,7 @@ function Why() {
       <div className={`${styles.col} ${styles.sectionTop}`}>
         <div className={styles.featureHead}>
           <h2>Your agent already knows it</h2>
-          <p>
-            Agents use nearly half the tokens they spend on native. Fast refresh shortens the feedback loop, and the
-            agent skills help them build fast apps by default.
-          </p>
         </div>
-        <TokenCost />
         <div className={`${styles.ruled} ${styles.three}`}>
           {reasons.map((reason) => (
             <div key={reason.title} className={styles.lesson}>
